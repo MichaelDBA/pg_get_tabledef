@@ -72,6 +72,7 @@ SOFTWARE.
 -- 2025-07-30   Issue#40: Handle case where a table has a REPLICA IDENTITY set on it, but it is not exported as an ALTER TABLE statement.
 -- 2026-07-28   Issue#41: Handle pgvector vector(n) column definitions by preserving dimensions (typmods).
 -- 2026-11-09   Issue#43: New option to compact the output into one line for compatibility with clone_schema in DDLONLY mode.
+-- 2026-12-08   Issue$44: Indexes not created if conflicts with name of a foreign key
 
 -- to drop this stuff cleanly, uncomment and execute the following:
 -- DROP FUNCTION IF EXISTS public.pg_get_tabledef(character varying,character varying,boolean,tabledefs[]);
@@ -791,7 +792,12 @@ $$
               || CASE WHEN bCompact THEN ', ' ELSE ',' || E'\n' END;
         END IF;
         if bVerbose THEN RAISE NOTICE 'constraint name=% constraint_def=%', v_constraint_name,v_constraint_def; END IF;
-        constraintarr := constraintarr || v_constraintrec.constraint_name:: text;
+        
+        -- Issue#44: Fix case where indexes are not created if name coincided with foreign key name
+        -- constraintarr := constraintarr || v_constraintrec.constraint_name:: text;
+        IF v_constraintrec.constraint_type IN ('p', 'u', 'x') THEN
+	    constraintarr := constraintarr || v_constraintrec.constraint_name::text;
+        END IF;
   
       END LOOP;
     ELSE
@@ -862,7 +868,11 @@ $$
               || CASE WHEN bCompact THEN ', ' ELSE ',' || E'\n' END;
         END IF;
         if bVerbose THEN RAISE NOTICE 'constraint name=% constraint_def=%', v_constraint_name,v_constraint_def; END IF;
-        constraintarr := constraintarr || v_constraintrec.constraint_name:: text;
+        -- Issue#44: Fix case where indexes are not created if name coincided with foreign key name
+        -- constraintarr := constraintarr || v_constraintrec.constraint_name:: text;
+        IF v_constraintrec.constraint_type IN ('p', 'u', 'x') THEN
+	    constraintarr := constraintarr || v_constraintrec.constraint_name::text;
+        END IF;        
   
        END LOOP;
     END IF;      
